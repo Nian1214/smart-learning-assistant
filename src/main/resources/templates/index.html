@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能学习助手</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .hero-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 3rem 0;
+            margin-bottom: 2rem;
+        }
+        .upload-area {
+            border: 3px dashed #dee2e6;
+            border-radius: 10px;
+            padding: 2.5rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+        .upload-area:hover {
+            border-color: #667eea;
+            background: #e9ecef;
+        }
+        .feature-icon {
+            font-size: 2.5rem;
+            color: #667eea;
+            margin-bottom: 1rem;
+        }
+        .task-card {
+            transition: transform 0.2s ease;
+            cursor: pointer;
+        }
+        .task-card:hover {
+            transform: translateY(-5px);
+        }
+        .task-card.selected {
+            border-color: #667eea;
+            background-color: #f0f4ff;
+        }
+        .question-options {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin-top: 1rem;
+            border-left: 4px solid #667eea;
+        }
+        .type-badge {
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .type-badge:hover {
+            transform: scale(1.05);
+        }
+        .type-badge.selected {
+            background: #667eea !important;
+            color: white !important;
+        }
+    </style>
+</head>
+<body>
+<!-- 导航栏 -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" href="#">
+            <i class="fas fa-graduation-cap me-2"></i>
+            智能学习助手
+        </a>
+    </div>
+</nav>
+
+<!-- 主要内容 -->
+<div class="hero-section">
+    <div class="container text-center">
+        <h1 class="display-4 fw-bold mb-4">
+            <i class="fas fa-robot me-3"></i>
+            智能学习助手
+        </h1>
+        <p class="lead">上传学习资料，自动提取知识点、生成知识框架和测试题目</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <form th:action="@{/process-content}" method="post" enctype="multipart/form-data" id="uploadForm">
+
+                        <!-- 文件上传 -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">
+                                <i class="fas fa-file-upload me-2"></i>选择学习资料
+                            </label>
+                            <div class="upload-area">
+                                <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
+                                <h5>点击上传</h5>
+                                <p class="text-muted">支持 TXT, PDF, Word,PPT,PPTX 格式</p>
+                                <input type="file" name="file" class="form-control d-none" id="fileInput"
+                                       accept=".txt,.pdf,.docx,.ppt,.pptx" required>
+                                <button type="button" class="btn btn-primary mt-2" onclick="document.getElementById('fileInput').click()">
+                                    选择文件
+                                </button>
+                                <div id="fileName" class="mt-2 fw-bold"></div>
+                            </div>
+                        </div>
+
+                        <!-- 任务类型选择 -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">
+                                <i class="fas fa-tasks me-2"></i>选择分析类型
+                            </label>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <div class="card task-card h-100" data-task="knowledge">
+                                        <div class="card-body text-center">
+                                            <div class="feature-icon">
+                                                <i class="fas fa-lightbulb"></i>
+                                            </div>
+                                            <h6>提取知识点</h6>
+                                            <small class="text-muted">从文档中提取关键知识点和概念</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="card task-card h-100" data-task="framework">
+                                        <div class="card-body text-center">
+                                            <div class="feature-icon">
+                                                <i class="fas fa-sitemap"></i>
+                                            </div>
+                                            <h6>知识框架</h6>
+                                            <small class="text-muted">分析知识结构和学习路径</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="card task-card h-100" data-task="questions">
+                                        <div class="card-body text-center">
+                                            <div class="feature-icon">
+                                                <i class="fas fa-question-circle"></i>
+                                            </div>
+                                            <h6>生成题目</h6>
+                                            <small class="text-muted">创建选择题和简答题</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <input type="hidden" name="taskType" id="taskType" required>
+                        </div>
+
+                        <!-- 出题选项（仅当选择题目生成时显示） -->
+                        <div id="questionOptions" class="question-options" style="display: none;">
+                            <h5 class="mb-3">
+                                <i class="fas fa-cogs me-2"></i>
+                                题目设置
+                            </h5>
+
+                            <!-- 题目类型选择 -->
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">题目类型</label>
+                                <div class="d-flex flex-wrap gap-2" id="questionTypes">
+                                    <span class="type-badge badge bg-light text-dark p-2 selected"
+                                          data-type="choice" onclick="toggleQuestionType('choice')">
+                                        <i class="fas fa-list-ol me-1"></i>选择题
+                                    </span>
+                                    <span class="type-badge badge bg-light text-dark p-2 selected"
+                                                 data-type="fill_blank" onclick="toggleQuestionType('fill_blank')">
+                                        <i class="fas fa-edit me-1"></i>填空题
+                                    </span>
+                                    <span class="type-badge badge bg-light text-dark p-2"
+                                          data-type="true_false" onclick="toggleQuestionType('true_false')">
+                                        <i class="fas fa-check-circle me-1"></i>判断题
+                                    </span>
+                                    <span class="type-badge badge bg-light text-dark p-2"
+                                          data-type="short" onclick="toggleQuestionType('short')">
+                                        <i class="fas fa-pencil-alt me-1"></i>简答题
+                                    </span>
+
+                                </div>
+                            </div>
+
+                            <!-- 题目数量设置 -->
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="choiceCount" class="form-label">选择题数量</label>
+                                    <input type="number" class="form-control" id="choiceCount"
+                                           name="choiceCount" min="0" max="10" value="3">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="fillCount" class="form-label">填空题数量</label>
+                                    <input type="number" class="form-control" id="fillCount"
+                                           name="fillCount" min="0" max="10" value="2">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="tfCount" class="form-label">判断题数量</label>
+                                    <input type="number" class="form-control" id="tfCount"
+                                           name="tfCount" min="0" max="10" value="0">
+                                </div>
+								<div class="col-md-6">
+                                    <label for="shortCount" class="form-label">简答题数量</label>
+                                    <input type="number" class="form-control" id="shortCount"
+                                           name="shortCount" min="0" max="10" value="0">
+                                </div>
+                            </div>
+
+                            <!-- 总题目数显示 -->
+                            <div class="mt-3 p-2 bg-primary text-white rounded">
+                                <i class="fas fa-calculator me-2"></i>
+                                总题目数: <span id="totalQuestions">5</span> 题
+                            </div>
+                        </div>
+
+                        <!-- 提交按钮 -->
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-magic me-2"></i>
+                                开始智能分析
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer class="bg-dark text-white text-center py-4 mt-5">
+    <div class="container">
+        <p class="mb-0">&copy;  智能学习助手 </p>
+    </div>
+</footer>
+
+<script>
+    // 文件选择显示
+    document.getElementById('fileInput').addEventListener('change', function(e) {
+        const fileName = e.target.files[0]?.name || '未选择文件';
+        document.getElementById('fileName').textContent = `已选择: ${fileName}`;
+    });
+
+    // 任务类型选择
+    document.querySelectorAll('.task-card').forEach(card => {
+        card.addEventListener('click', function() {
+            document.querySelectorAll('.task-card').forEach(c => c.classList.remove('selected'));
+            this.classList.add('selected');
+            document.getElementById('taskType').value = this.dataset.task;
+
+            // 显示/隐藏出题选项
+            const questionOptions = document.getElementById('questionOptions');
+            questionOptions.style.display = this.dataset.task === 'questions' ? 'block' : 'none';
+        });
+    });
+
+    let selectedTypes = new Set(['choice', 'short']);
+
+
+
+    function toggleQuestionType(type) {
+        const badge = document.querySelector(`[data-type="${type}"]`);
+        let inputId;
+
+        // 根据类型确定对应的输入框ID
+        switch(type) {
+            case 'choice':
+                inputId = 'choiceCount';
+                break;
+            case 'short':
+                inputId = 'shortCount';
+                break;
+            case 'true_false':
+                inputId = 'tfCount';
+                break;
+            case 'fill_blank':
+                inputId = 'fillCount';
+                break;
+        }
+
+        const input = document.getElementById(inputId);
+
+        if (selectedTypes.has(type)) {
+            selectedTypes.delete(type);
+            badge.classList.remove('selected');
+            input.disabled = true;
+            input.value = '0';
+        } else {
+            selectedTypes.add(type);
+            badge.classList.add('selected');
+            input.disabled = false;
+            // 设置默认数量
+            if (type === 'choice') input.value = '3';
+            if (type === 'short') input.value = '2';
+            if (type === 'true_false') input.value = '2';
+            if (type === 'fill_blank') input.value = '2';
+        }
+        updateTotalQuestions();
+    }
+
+    // 更新总题目数
+    function updateTotalQuestions() {
+        const total = Array.from(document.querySelectorAll('input[type="number"]'))
+            .reduce((sum, input) => sum + parseInt(input.value || 0), 0);
+        document.getElementById('totalQuestions').textContent = total;
+    }
+
+    // 监听数量变化
+    document.querySelectorAll('input[type="number"]').forEach(input => {
+        input.addEventListener('change', updateTotalQuestions);
+    });
+
+    // 表单验证
+    document.getElementById('uploadForm').addEventListener('submit', function(e) {
+        const taskType = document.getElementById('taskType').value;
+        if (!taskType) {
+            e.preventDefault();
+            alert('请选择分析类型');
+            return;
+        }
+
+        if (taskType === 'questions') {
+            const total = parseInt(document.getElementById('totalQuestions').textContent);
+            if (total === 0) {
+                e.preventDefault();
+                alert('请至少选择一种题目类型并设置数量！');
+                return;
+            }
+            if (total > 20) {
+                e.preventDefault();
+                alert('题目总数不能超过20题！');
+                return;
+            }
+        }
+
+        // 显示加载状态
+        const btn = this.querySelector('button[type="submit"]');
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>分析中...';
+        btn.disabled = true;
+    });
+
+    // 默认选择第一个任务类型
+    document.querySelector('.task-card').click();
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // 确保判断题和填空题输入框初始为禁用状态
+        document.getElementById('tfCount').disabled = true;
+        document.getElementById('shortCount').disabled = true;
+    });
+</script>
+</body>
+</html>

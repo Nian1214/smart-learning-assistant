@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>评判结果</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .question-item {
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .correct {
+            border-left: 4px solid #52c41a;
+        }
+
+        .incorrect {
+            border-left: 4px solid #f5222d;
+        }
+
+        .not-scored {
+            border-left: 4px solid #faad14;
+        }
+
+        .score-card {
+            background-color: #f0f4ff;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+        
+        .score-badge {
+            font-size: 0.8rem;
+            margin-left: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-light bg-light">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/}">
+            <i class="fas fa-arrow-left me-2"></i>
+            返回首页
+        </a>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <h2 class="mb-4">
+                <i class="fas fa-graduation-cap me-2"></i>
+                答题评判结果
+            </h2>
+
+            <div class="score-card">
+                <h3>总分: <span th:text="${totalScore}" class="text-primary">0</span>/<span
+                        th:text="${fullScore}">100</span></h3>
+                <p th:text="'正确率: ' + ${correctRate} + '% (仅计算客观题)'"></p>
+                <p th:text="'客观题正确: ' + ${correctCount} + '题，错误: ' + ${incorrectCount} + '题'"></p>
+                <p th:text="'总计题目: ' + ${totalQuestionCount} + '题 (其中客观题: ' + ${scoredQuestionCount} + '题)'" 
+                   class="text-muted"></p>
+            </div>
+
+            <div th:each="result : ${evaluationResults}" class="question-item"
+                 th:classappend="${result.isScored ? (result.correct ? 'correct' : 'incorrect') : 'not-scored'}">
+                <h5 class="mb-3" th:text="${result.question}">
+                    <span th:if="${!result.isScored}" class="badge bg-warning score-badge">不计分</span>
+                </h5>
+
+                <div class="mb-2">
+                    <strong>你的答案:</strong>
+                    <p th:text="${result.userAnswer}"></p>
+                </div>
+
+                <div class="mb-2">
+                    <strong>正确答案:</strong>
+                    <!-- 对于有选项的题目（选择题、判断题） -->
+                    <p th:if="${result.options != null}">
+        <span th:with="answerLetter=${result.correctAnswer}">
+            <span th:each="option : ${result.options}"
+                  th:if="${#strings.startsWith(option, answerLetter + '.')}"
+                  th:text="${option}">
+            </span>
+        </span>
+                    </p>
+                    <!-- 对于没有选项的题目（简答题等） -->
+                    <p th:unless="${result.options != null}"
+                       th:text="${result.correctAnswer}">
+                    </p>
+                </div>
+
+                <div th:if="${result.explanation != null}" class="mb-2">
+                    <strong>解析:</strong>
+                    <p th:text="${result.explanation}"></p>
+                </div>
+
+                <div th:if="${result.isScored}">
+                    <strong>得分:</strong>
+                    <span th:text="${result.score} + '/' + ${result.fullScore}"></span>
+                </div>
+                <div th:unless="${result.isScored}" class="text-muted">
+                    <strong>本题不计分</strong>
+                </div>
+            </div>
+
+            <div class="text-center mt-4">
+                <a th:href="@{/}" class="btn btn-primary">
+                    <i class="fas fa-redo me-2"></i>
+                    分析新文档
+                </a>
+                <a th:href="@{/restart-quiz(fileName=${fileName})}" class="btn btn-secondary ms-2">
+                    <i class="fas fa-refresh me-2"></i>
+                    再次答题
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

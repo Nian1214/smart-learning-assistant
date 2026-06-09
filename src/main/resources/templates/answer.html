@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>答题页面</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome@6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .question-item {
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .option-item {
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+        }
+        .option-item:hover {
+            background-color: #f8f9fa;
+        }
+        .option-selected {
+            background-color: #e6f7ff;
+            border-color: #91d5ff;
+        }
+        .download-btn {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            border: none;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        .download-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(40, 167, 69, 0.3);
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-light bg-light">
+    <div class="container">
+        <a class="navbar-brand" th:href="@{/}">
+            <i class="fas fa-arrow-left me-2"></i>
+            返回首页
+        </a>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <!-- 头部信息和下载按钮 -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>
+                    <i class="fas fa-pencil-alt me-2"></i>
+                    请完成以下题目
+                </h2>
+                <button class="btn download-btn" onclick="downloadQuestions()">
+                    <i class="fas fa-download me-2"></i>
+                    下载题目
+                </button>
+            </div>
+
+            <form id="answerForm" th:action="@{/evaluate}" method="post">
+                <input type="hidden" name="fileName" th:value="${fileName}">
+
+                <div th:each="question, iter : ${questions}" class="question-item">
+                    <h5 class="mb-3">
+                        <span class="badge bg-secondary me-2" th:text="${iter.index + 1}"></span>
+                        <span th:text="${question.get('question')}"></span>
+                        <small class="badge bg-light text-dark ms-2" th:text="${question.get('type')}"></small>
+                        <input type="hidden" name="questionIds" th:value="${iter.index}">
+                        <input type="hidden" name="questionTypes" th:value="${question.get('type')}">
+                        <input type="hidden" name="correctAnswers" th:value="${question.get('answer')}">
+                    </h5>
+
+                    <!-- 选择题和判断题选项 -->
+                    <div th:if="${question.get('options') != null}" class="mb-3">
+                        <div th:each="option, optIter : ${question.get('options')}" class="option-item p-2 border rounded">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio"
+                                       th:name="'answer_' + ${iter.index}"
+                                       th:id="'option_' + ${iter.index} + '_' + ${optIter.index}"
+                                       th:value="${option}">
+                                <label class="form-check-label"
+                                       th:for="'option_' + ${iter.index} + '_' + ${optIter.index}">
+                                  <span th:text="${option}"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 简答题和填空题输入框 -->
+                    <div th:if="${question.get('options') == null}" class="mb-3">
+                            <textarea class="form-control" rows="3"
+                                      th:name="'answer_' + ${iter.index}"
+                                      placeholder="请输入答案"></textarea>
+                    </div>
+                </div>
+
+                <div class="text-center mt-4">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="fas fa-check-circle me-2"></i>
+                        提交答案
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 存储当前文档信息
+    const currentDocument = {
+        fileName: document.querySelector('input[name="fileName"]').value,
+        totalQuestions: document.querySelectorAll('.question-item').length
+    };
+
+    // 选项选择效果
+    document.querySelectorAll('.option-item').forEach(item => {
+        item.addEventListener('click', function() {
+            const radio = this.querySelector('input[type="radio"]');
+            radio.checked = true;
+
+            // 清除同组其他选项的选中样式
+            const name = radio.getAttribute('name');
+            document.querySelectorAll(`input[name="${name}"]`).forEach(r => {
+                r.closest('.option-item').classList.remove('option-selected');
+            });
+
+            // 添加当前选项的选中样式
+            this.classList.add('option-selected');
+        });
+    });
+
+    // 下载题目功能
+    function downloadQuestions() {
+        const content = generateQuestionsContent();
+        downloadWord(content, '测试题目.doc', 'questions');
+        showAlert('题目下载成功！', 'success');
+    }
+
+    // 生成题目内容（不包含答案）
+    function generateQuestionsContent() {
+        let content = `测试题目\n\n`;
+        content += `生成时间: ${new Date().toLocaleString()}\n`;
+        content += `题目总数: ${currentDocument.totalQuestions}\n`;
+        content += '='.repeat(50) + '\n\n';
+
+        const questionItems = document.querySelectorAll('.question-item');
+        questionItems.forEach((item, index) => {
+            const questionText = item.querySelector('h5 span:nth-child(2)').textContent.trim();
+            const questionType = item.querySelector('.badge.bg-light').textContent.trim();
+
+            content += `${index + 1}. ${questionText} [${questionType}]\n`;
+
+            // 选项
+            const options = item.querySelectorAll('.option-item');
+            if (options.length > 0) {
+                options.forEach((option, optIndex) => {
+                    const optionText = option.querySelector('.form-check-label span').textContent.trim();
+                    content += `   ${String.fromCharCode(65 + optIndex)}. ${optionText}\n`;
+                });
+            } else {
+                // 简答题或填空题，留出答题空间
+                content += `   答：\n\n`;
+            }
+
+            content += '\n';
+        });
+
+        // 添加答题区域说明
+        content += '='.repeat(50) + '\n\n';
+        content += '答题说明：\n';
+        content += '1. 选择题请在选项前标记正确答案\n';
+        content += '2. 简答题和填空题请在相应位置作答\n';
+        content += '3. 判断题请标注"正确"或"错误"\n\n';
+
+        return content;
+    }
+
+    // Word 下载函数
+    function downloadWord(content, filename, type) {
+        let title = filename.replace('.doc', '');
+        let headerColor = '#3498db';
+        let accentColor = '#e74c3c';
+
+        if (type === 'knowledge') {
+            headerColor = '#f39c12';
+            accentColor = '#d35400';
+        } else if (type === 'framework') {
+            headerColor = '#9b59b6';
+            accentColor = '#8e44ad';
+        } else if (type === 'questions') {
+            headerColor = '#2ecc71';
+            accentColor = '#27ae60';
+        } else if (type === 'evaluation') {
+            headerColor = '#e74c3c';
+            accentColor = '#c0392b';
+        }
+
+        const htmlContent = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <title>${title}</title>
+                <style>
+                    body {
+                        font-family: "Microsoft YaHei", "SimSun", "宋体", sans-serif;
+                        line-height: 1.8;
+                        margin: 2.5cm 2cm;
+                        font-size: 12pt;
+                        color: #2c3e50;
+                    }
+                    .document-title {
+                        text-align: center;
+                        color: ${headerColor};
+                        font-size: 28pt;
+                        font-weight: bold;
+                        margin-bottom: 1cm;
+                        border-bottom: 3px double ${headerColor};
+                        padding-bottom: 0.5cm;
+                    }
+                    .meta-info {
+                        text-align: center;
+                        color: #7f8c8d;
+                        font-size: 11pt;
+                        margin-bottom: 1.5cm;
+                    }
+                    .question-number {
+                        font-weight: bold;
+                        color: #2c3e50;
+                        margin-bottom: 0.5cm;
+                    }
+                    .answer-space {
+                        border-bottom: 1px solid #bdc3c7;
+                        min-height: 1cm;
+                        margin: 0.5cm 0;
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="document-title">${title}</div>
+
+                <div class="meta-info">
+                    <strong>生成时间:</strong> ${new Date().toLocaleString()} |
+                    <strong>题目数量:</strong> ${currentDocument.totalQuestions}题
+                </div>
+
+                <div style="white-space: pre-line; font-size: 11pt;">
+                    ${content.replace(/\n/g, '<br>')}
+                </div>
+
+                <div style="text-align: center; margin-top: 2cm; color: #7f8c8d; font-size: 10pt;">
+                    --- 由智能学习助手生成 ---
+                </div>
+            </body>
+            </html>
+        `;
+
+        const blob = new Blob([htmlContent], { type: 'application/msword' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    // 显示提示信息
+    function showAlert(message, type) {
+        const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+        const alertHtml = `
+            <div class="alert ${alertClass} alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3"
+                 style="z-index: 1050; min-width: 300px;" role="alert">
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+
+        document.body.insertAdjacentHTML('beforeend', alertHtml);
+
+        setTimeout(() => {
+            const alert = document.querySelector('.alert');
+            if (alert) alert.remove();
+        }, 3000);
+    }
+
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('当前文档:', currentDocument);
+    });
+</script>
+
+<!-- 添加 Bootstrap JS 文件 -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>分析结果</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+	<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+	<style>
+		.result-card {
+			border-left: 4px solid #667eea;
+		}
+		.knowledge-item {
+			background: #f8f9fa;
+			border-radius: 8px;
+			padding: 1.5rem;
+			margin-bottom: 1rem;
+		}
+		.question-item {
+			border: 1px solid #e9ecef;
+			border-radius: 8px;
+			padding: 1.5rem;
+			margin-bottom: 1.5rem;
+		}
+		.download-btn {
+			background: linear-gradient(135deg, #28a745, #20c997);
+			border: none;
+			color: white;
+			padding: 0.75rem 1.5rem;
+			border-radius: 8px;
+			font-weight: bold;
+			transition: all 0.3s ease;
+		}
+		.download-btn:hover {
+			transform: translateY(-2px);
+			box-shadow: 0 4px 8px rgba(40, 167, 69, 0.3);
+		}
+		.action-card {
+			transition: all 0.3s ease;
+			cursor: pointer;
+			border: 2px solid transparent;
+		}
+		.action-card:hover {
+			transform: translateY(-5px);
+			border-color: #667eea;
+			box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+		}
+		.type-badge {
+			cursor: pointer;
+			transition: all 0.3s;
+		}
+		.type-badge:hover {
+			transform: scale(1.05);
+		}
+		.type-badge.selected {
+			background: #667eea !important;
+			color: white !important;
+		}
+		.mind-map-text {
+			font-family: 'Courier New', monospace;
+			line-height: 1.8;
+		}
+		.module-header {
+			background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+			padding: 1rem;
+			border-radius: 8px;
+			margin-bottom: 1rem;
+		}
+	</style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-light bg-light">
+	<div class="container">
+		<a class="navbar-brand" th:href="@{/}">
+			<i class="fas fa-arrow-left me-2"></i>
+			返回首页
+		</a>
+	</div>
+</nav>
+
+<div class="container mt-4">
+	<div class="row justify-content-center">
+		<div class="col-lg-10">
+			<!-- 头部信息 -->
+			<div class="d-flex justify-content-between align-items-center mb-4">
+				<h2>
+					<i class="fas fa-chart-bar me-2"></i>
+					分析结果
+				</h2>
+				<div>
+					<span class="badge bg-primary fs-6" th:text="${fileName}"></span>
+					<span class="badge bg-info ms-2 fs-6" th:text="${taskType == 'knowledge' ? '知识点提取' : taskType == 'framework' ? '知识框架' : '题目生成'}"></span>
+				</div>
+			</div>
+
+			<!-- 错误信息 -->
+			<div th:if="${!success}" class="alert alert-danger">
+				<i class="fas fa-exclamation-triangle me-2"></i>
+				<span th:text="${error}"></span>
+			</div>
+
+			<!-- 成功结果 -->
+			<div th:if="${success}">
+				<!-- 知识点结果 -->
+				<div th:if="${taskType == 'knowledge'}" class="card result-card shadow-sm">
+					<div class="card-header bg-white d-flex justify-content-between align-items-center">
+						<h4 class="mb-0">
+							<i class="fas fa-lightbulb text-warning me-2"></i>
+							可直接背诵的知识点清单
+						</h4>
+						<button class="btn download-btn" onclick="downloadKnowledge()">
+							<i class="fas fa-download me-2"></i>
+							下载知识点
+						</button>
+					</div>
+					<div class="card-body">
+						<div th:each="module : ${result.knowledgePoints}" class="module-item mb-5">
+							<!-- 模块标题 -->
+							<div class="module-header mb-3">
+								<h5 class="text-primary border-bottom pb-2">
+									<i class="fas fa-cube me-2"></i>
+									<span th:text="${module.module}"></span>
+								</h5>
+							</div>
+
+							<!-- 核心概念 -->
+							<div th:if="${module.keyConcepts != null && !module.keyConcepts.isEmpty()}" class="mb-3">
+								<h6 class="text-secondary">
+									<i class="fas fa-key me-2"></i>核心概念:
+								</h6>
+								<div class="d-flex flex-wrap gap-2 ms-3">
+                                        <span th:each="concept : ${module.keyConcepts}"
+											  class="badge bg-primary text-white fs-6">
+                                            <span th:text="${concept}"></span>
+                                        </span>
+								</div>
+							</div>
+
+							<!-- 知识点列表 -->
+							<div class="points-list">
+								<div th:each="point, iter : ${module.points}" class="point-item mb-2">
+									<div class="d-flex align-items-start">
+                                            <span class="badge bg-light text-dark me-3 mt-1"
+												  style="min-width: 30px; text-align: center;"
+												  th:text="${iter.index + 1}"></span>
+										<span class="fs-6" th:text="${point}"></span>
+									</div>
+								</div>
+							</div>
+
+							<!-- 记忆技巧 -->
+							<div th:if="${module.memoryTips != null && !module.memoryTips.isEmpty()}" class="mt-3">
+								<div class="alert alert-warning">
+									<h6 class="alert-heading mb-2">
+										<i class="fas fa-brain me-2"></i>记忆技巧:
+									</h6>
+									<span th:text="${module.memoryTips}"></span>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- 框架结果 -->
+				<div th:if="${taskType == 'framework'}" class="card result-card shadow-sm">
+					<div class="card-header bg-white d-flex justify-content-between align-items-center">
+						<h4 class="mb-0">
+							<i class="fas fa-sitemap text-purple me-2"></i>
+							知识框架
+						</h4>
+						<button class="btn download-btn" onclick="downloadFramework()">
+							<i class="fas fa-download me-2"></i>
+							下载知识框架
+						</button>
+					</div>
+					<div class="card-body">
+						<!-- 文字版脑图 -->
+						<div class="mt-4">
+							<h5 class="mb-3">
+								<i class="fas fa-project-diagram text-primary me-2"></i>
+								知识脑图（文字版）
+							</h5>
+							<div class="mind-map-text">
+								<div th:each="point : ${result.frameworkPoints}" class="mb-3">
+									<div class="fw-bold text-primary" th:text="'● ' + ${point.topic}"></div>
+									<div th:if="${point.subtopics != null && !point.subtopics.isEmpty()}" class="ms-3 mt-1">
+										<div th:each="subtopic : ${point.subtopics}" class="text-success"
+											 th:text="'  ├─ ' + ${subtopic}"></div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- 题目结果 -->
+				<div th:if="${taskType == 'questions'}" class="card result-card shadow-sm">
+					<div class="card-header bg-white d-flex justify-content-between align-items-center">
+						<h4 class="mb-0">
+							<i class="fas fa-question-circle text-info me-2"></i>
+							生成的测试题目
+						</h4>
+						<div>
+							<button class="btn download-btn" onclick="downloadQuestions()">
+								<i class="fas fa-download me-2"></i>
+								下载题目
+							</button>
+						</div>
+					</div>
+					<div class="card-body">
+						<div th:each="question, iter : ${result.questions}" class="question-item">
+							<h5 class="d-flex align-items-center">
+								<span class="badge bg-secondary me-2" th:text="${iter.index + 1}"></span>
+								<span th:text="${question.get('question')}"></span>
+								<small class="badge bg-light text-dark ms-2" th:text="${question.get('type')}"></small>
+							</h5>
+
+							<!-- 选择题和判断题显示选项 -->
+							<div th:if="${question.get('options') != null}" class="mt-3">
+								<h6>选项:</h6>
+								<div class="list-group">
+									<div th:each="option, optIter : ${question.get('options')}"
+										 class="list-group-item">
+										<span class="fw-bold me-2" th:text="${String.fromCharCode(65 + optIter.index)} + '.'"></span>
+										<span th:text="${option}"></span>
+									</div>
+								</div>
+							</div>
+
+							<div class="mt-3">
+								<h6 class="text-success">
+									<i class="fas fa-check me-1"></i>
+									答案:
+									<span th:text="${question.get('answer')}"></span>
+								</h6>
+							</div>
+
+							<div th:if="${question.get('explanation') != null}" class="mt-2">
+								<h6>解析:</h6>
+								<p class="text-muted" th:text="${question.get('explanation')}"></p>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- 其他操作选项 -->
+			<div th:if="${success}" class="card mt-4 border-primary">
+				<div class="card-header bg-primary text-white">
+					<h5 class="mb-0">
+						<i class="fas fa-magic me-2"></i>
+						继续对此文档进行操作
+					</h5>
+				</div>
+				<div class="card-body">
+					<div class="row g-3">
+						<!-- 知识点提取 -->
+						<div class="col-md-4">
+							<div class="card action-card h-100" onclick="performOtherAction('knowledge')">
+								<div class="card-body text-center p-4">
+									<div class="feature-icon text-warning mb-3">
+										<i class="fas fa-lightbulb fa-2x"></i>
+									</div>
+									<h6>提取知识点</h6>
+									<small class="text-muted">从文档中提取关键知识点和概念</small>
+									<div th:if="${taskType == 'knowledge'}" class="mt-2">
+										<span class="badge bg-success">当前操作</span>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						<!-- 知识框架 -->
+						<div class="col-md-4">
+							<div class="card action-card h-100" onclick="performOtherAction('framework')">
+								<div class="card-body text-center p-4">
+									<div class="feature-icon text-purple mb-3">
+										<i class="fas fa-sitemap fa-2x"></i>
+									</div>
+									<h6>知识框架</h6>
+									<small class="text-muted">分析知识结构和学习路径</small>
+									<div th:if="${taskType == 'framework'}" class="mt-2">
+										<span class="badge bg-success">当前操作</span>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						<!-- 题目生成 -->
+						<div class="col-md-4">
+							<div class="card action-card h-100" onclick="performOtherAction('questions')">
+								<div class="card-body text-center p-4">
+									<div class="feature-icon text-info mb-3">
+										<i class="fas fa-question-circle fa-2x"></i>
+									</div>
+									<h6>生成题目</h6>
+									<small class="text-muted">创建选择题、简答题等测试题目</small>
+									<div th:if="${taskType == 'questions'}" class="mt-2">
+										<span class="badge bg-success">当前操作</span>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- 返回按钮 -->
+			<div class="text-center mt-4">
+				<a th:href="@{/}" class="btn btn-primary btn-lg me-3">
+					<i class="fas fa-redo me-2"></i>
+					分析新文档
+				</a>
+				<button class="btn btn-outline-secondary btn-lg" onclick="showAnalysisHistory()">
+					<i class="fas fa-history me-2"></i>
+					查看分析历史
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- 题目设置模态框 -->
+<div class="modal fade" id="questionSettingsModal" tabindex="-1">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title">
+					<i class="fas fa-cogs me-2"></i>
+					题目设置
+				</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+			</div>
+			<div class="modal-body">
+				<!-- 题目类型选择 -->
+				<div class="mb-4">
+					<label class="form-label fw-bold">题目类型</label>
+					<div class="d-flex flex-wrap gap-2" id="modalQuestionTypes">
+                            <span class="type-badge badge bg-light text-dark p-2 selected"
+								  data-type="choice" onclick="toggleModalQuestionType('choice')">
+                                <i class="fas fa-list-ol me-1"></i>选择题
+                            </span>
+						<span class="type-badge badge bg-light text-dark p-2 selected"
+							  data-type="fill_blank" onclick="toggleModalQuestionType('fill_blank')">
+                                <i class="fas fa-edit me-1"></i>填空题
+                            </span>
+						<span class="type-badge badge bg-light text-dark p-2"
+							  data-type="true_false" onclick="toggleModalQuestionType('true_false')">
+                                <i class="fas fa-check-circle me-1"></i>判断题
+                            </span>
+						<span class="type-badge badge bg-light text-dark p-2"
+							  data-type="short" onclick="toggleModalQuestionType('short')">
+                                <i class="fas fa-pencil-alt me-1"></i>简答题
+                            </span>
+					</div>
+				</div>
+
+				<!-- 题目数量设置 -->
+				<div class="row g-3">
+					<div class="col-md-6">
+						<label for="modalChoiceCount" class="form-label">选择题数量</label>
+						<input type="number" class="form-control" id="modalChoiceCount"
+							   name="choiceCount" min="0" max="10" value="3">
+					</div>
+					<div class="col-md-6">
+						<label for="modalFillCount" class="form-label">填空题数量</label>
+						<input type="number" class="form-control" id="modalFillCount"
+							   name="fillCount" min="0" max="10" value="0">
+					</div>
+					<div class="col-md-6">
+						<label for="modalTfCount" class="form-label">判断题数量</label>
+						<input type="number" class="form-control" id="modalTfCount"
+							   name="tfCount" min="0" max="10" value="0" disabled>
+					</div>
+					<div class="col-md-6">
+						<label for="modalShortCount" class="form-label">简答题数量</label>
+						<input type="number" class="form-control" id="modalShortCount"
+							   name="shortCount" min="0" max="10" value="2" disabled>
+					</div>
+				</div>
+
+				<!-- 总题目数显示 -->
+				<div class="mt-4 p-3 bg-primary text-white rounded">
+					<i class="fas fa-calculator me-2"></i>
+					总题目数: <span id="modalTotalQuestions">5</span> 题
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+				<button type="button" class="btn btn-primary" onclick="confirmQuestionGeneration()">
+					<i class="fas fa-play me-2"></i>
+					开始生成题目
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- 分析历史模态框 -->
+<div class="modal fade" id="historyModal" tabindex="-1">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title">分析历史</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+			</div>
+			<div class="modal-body">
+				<div id="historyList">
+					<div class="text-center text-muted py-4">
+						<i class="fas fa-clock fa-2x mb-2"></i>
+						<p>暂无分析历史</p>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script>
+	// 存储当前文档信息
+	const currentDocument = {
+		fileName: document.querySelector('.badge.bg-primary').textContent,
+		taskType: '[[${taskType}]]'
+	};
+
+	// 显示提示信息
+	function showAlert(message, type) {
+		const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+		const alertHtml = `
+                <div class="alert ${alertClass} alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3"
+                     style="z-index: 1050; min-width: 300px;" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+
+		document.body.insertAdjacentHTML('beforeend', alertHtml);
+
+		setTimeout(() => {
+			const alert = document.querySelector('.alert');
+			if (alert) alert.remove();
+		}, 3000);
+	}
+
+	// 辅助函数：添加隐藏输入字段
+	function addHiddenInput(form, name, value) {
+		const input = document.createElement('input');
+		input.type = 'hidden';
+		input.name = name;
+		input.value = value;
+		form.appendChild(input);
+	}
+
+	// 获取任务类型名称
+	function getTaskTypeName(taskType) {
+		const names = {
+			'knowledge': '知识点',
+			'framework': '知识框架',
+			'questions': '测试题目'
+		};
+		return names[taskType] || '内容';
+	}
+
+	// 题目类型选择状态（用于模态框）
+	let modalSelectedTypes = new Set(['choice', 'fill_blank']);
+
+	// 显示题目设置模态框
+	function showQuestionSettingsModal() {
+		resetModalQuestionSettings();
+		const modal = new bootstrap.Modal(document.getElementById('questionSettingsModal'));
+		modal.show();
+	}
+
+	// 重置题目设置
+	function resetModalQuestionSettings() {
+		modalSelectedTypes = new Set(['choice', 'fill_blank']);
+
+		document.getElementById('modalChoiceCount').value = '3';
+		document.getElementById('modalShortCount').value = '0';
+		document.getElementById('modalTfCount').value = '0';
+		document.getElementById('modalFillCount').value = '2';
+
+		document.getElementById('modalChoiceCount').disabled = false;
+		document.getElementById('modalShortCount').disabled = true;
+		document.getElementById('modalTfCount').disabled = true;
+		document.getElementById('modalFillCount').disabled = false;
+
+		document.querySelectorAll('#modalQuestionTypes .type-badge').forEach(badge => {
+			const type = badge.dataset.type;
+			if (modalSelectedTypes.has(type)) {
+				badge.classList.add('selected');
+			} else {
+				badge.classList.remove('selected');
+			}
+		});
+
+		updateModalTotalQuestions();
+	}
+
+	// 切换题目类型（模态框）
+	function toggleModalQuestionType(type) {
+		const badge = document.querySelector(`#modalQuestionTypes [data-type="${type}"]`);
+		let input;
+
+		switch(type) {
+			case 'choice':
+				input = document.getElementById('modalChoiceCount');
+				break;
+			case 'short':
+				input = document.getElementById('modalShortCount');
+				break;
+			case 'true_false':
+				input = document.getElementById('modalTfCount');
+				break;
+			case 'fill_blank':
+				input = document.getElementById('modalFillCount');
+				break;
+		}
+
+		if (modalSelectedTypes.has(type)) {
+			modalSelectedTypes.delete(type);
+			badge.classList.remove('selected');
+			input.disabled = true;
+			input.value = '0';
+		} else {
+			modalSelectedTypes.add(type);
+			badge.classList.add('selected');
+			input.disabled = false;
+			if (type === 'choice') input.value = '3';
+			if (type === 'short') input.value = '2';
+			if (type === 'true_false') input.value = '2';
+			if (type === 'fill_blank') input.value = '2';
+		}
+		updateModalTotalQuestions();
+	}
+
+	// 更新模态框总题目数
+	function updateModalTotalQuestions() {
+		const total = Array.from(document.querySelectorAll('#questionSettingsModal input[type="number"]'))
+				.reduce((sum, input) => sum + parseInt(input.value || 0), 0);
+		document.getElementById('modalTotalQuestions').textContent = total;
+	}
+
+	// 确认生成题目
+	function confirmQuestionGeneration() {
+		const total = parseInt(document.getElementById('modalTotalQuestions').textContent);
+
+		if (total === 0) {
+			showAlert('请至少选择一种题目类型并设置数量！', 'error');
+			return;
+		}
+
+		if (total > 20) {
+			showAlert('题目总数不能超过20题！', 'error');
+			return;
+		}
+
+		const modal = bootstrap.Modal.getInstance(document.getElementById('questionSettingsModal'));
+		modal.hide();
+
+		executeQuestionGeneration();
+	}
+
+	// 执行题目生成
+	function executeQuestionGeneration() {
+		const choiceCount = document.getElementById('modalChoiceCount').value;
+		const shortCount = document.getElementById('modalShortCount').value;
+		const tfCount = document.getElementById('modalTfCount').value;
+		const fillCount = document.getElementById('modalFillCount').value;
+
+		showAlert('正在生成题目...', 'info');
+
+		try {
+			const form = document.createElement('form');
+			form.method = 'POST';
+			form.action = '/analyze/cached';
+			form.style.display = 'none';
+
+			addHiddenInput(form, 'fileName', currentDocument.fileName);
+			addHiddenInput(form, 'taskType', 'questions');
+			addHiddenInput(form, 'choiceCount', choiceCount);
+			addHiddenInput(form, 'shortCount', shortCount);
+			addHiddenInput(form, 'tfCount', tfCount);
+			addHiddenInput(form, 'fillCount', fillCount);
+
+			document.body.appendChild(form);
+			form.submit();
+
+		} catch (error) {
+			console.error('生成题目时出错:', error);
+			showAlert('题目生成失败: ' + error.message, 'error');
+		}
+	}
+
+	// 执行其他操作
+	function performOtherAction(newTaskType) {
+		if (newTaskType === currentDocument.taskType) {
+			showAlert('当前正在查看此操作的结果！', 'info');
+			return;
+		}
+
+		if (newTaskType === 'questions') {
+			showQuestionSettingsModal();
+		} else {
+			executeOtherAction(newTaskType);
+		}
+	}
+
+	// 执行其他操作（非题目生成）
+	function executeOtherAction(newTaskType) {
+		showAlert(`正在生成${getTaskTypeName(newTaskType)}...`, 'info');
+
+		try {
+			const form = document.createElement('form');
+			form.method = 'POST';
+			form.action = '/analyze/cached';
+			form.style.display = 'none';
+
+			addHiddenInput(form, 'fileName', currentDocument.fileName);
+			addHiddenInput(form, 'taskType', newTaskType);
+
+			document.body.appendChild(form);
+			form.submit();
+
+		} catch (error) {
+			console.error('执行操作时出错:', error);
+			showAlert('操作执行失败: ' + error.message, 'error');
+		}
+	}
+
+	// 显示分析历史
+	function showAnalysisHistory() {
+		const history = JSON.parse(localStorage.getItem('analysisHistory') || '[]');
+
+		const historyList = document.getElementById('historyList');
+		if (history.length === 0) {
+			historyList.innerHTML = `
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-clock fa-2x mb-2"></i>
+                        <p>暂无分析历史</p>
+                    </div>
+                `;
+		} else {
+			historyList.innerHTML = history.map(item => `
+                    <div class="card mb-2">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">${item.fileName}</h6>
+                                    <small class="text-muted">${new Date(item.timestamp).toLocaleString()}</small>
+                                </div>
+                                <span class="badge bg-primary">${getTaskTypeName(item.taskType)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+		}
+
+		new bootstrap.Modal(document.getElementById('historyModal')).show();
+	}
+
+	// 保存分析历史到 localStorage
+	function saveToHistory() {
+		const history = JSON.parse(localStorage.getItem('analysisHistory') || '[]');
+		const newRecord = {
+			fileName: currentDocument.fileName,
+			taskType: currentDocument.taskType,
+			timestamp: new Date().toISOString()
+		};
+
+		const exists = history.some(record =>
+				record.fileName === newRecord.fileName &&
+				record.taskType === newRecord.taskType
+		);
+
+		if (!exists) {
+			history.unshift(newRecord);
+			localStorage.setItem('analysisHistory', JSON.stringify(history.slice(0, 10)));
+		}
+	}
+
+	// 下载知识点功能
+	function downloadKnowledge() {
+		const content = generateKnowledgeContent();
+		downloadWord(content, '知识点总结.doc', 'knowledge');
+		showAlert('知识点下载成功！', 'success');
+	}
+
+	// 下载知识框架功能
+	function downloadFramework() {
+		const content = generateFrameworkContent();
+		downloadWord(content, '知识框架.doc', 'framework');
+		showAlert('知识框架下载成功！', 'success');
+	}
+
+	// 下载题目功能
+	function downloadQuestions() {
+		const content = generateQuestionsContent();
+		downloadWord(content, '测试题目.doc', 'questions');
+		showAlert('题目下载成功！', 'success');
+	}
+
+	// Word 下载函数
+	function downloadWord(content, filename, type) {
+		let title = filename.replace('.doc', '');
+		let headerColor = '#3498db';
+		let accentColor = '#e74c3c';
+
+		if (type === 'knowledge') {
+			headerColor = '#f39c12';
+			accentColor = '#d35400';
+		} else if (type === 'framework') {
+			headerColor = '#9b59b6';
+			accentColor = '#8e44ad';
+		} else if (type === 'questions') {
+			headerColor = '#2ecc71';
+			accentColor = '#27ae60';
+		}
+
+		const htmlContent = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <title>${title}</title>
+                    <style>
+                        body {
+                            font-family: "Microsoft YaHei", "SimSun", "宋体", sans-serif;
+                            line-height: 1.8;
+                            margin: 2.5cm 2cm;
+                            font-size: 12pt;
+                            color: #2c3e50;
+                        }
+                        .document-title {
+                            text-align: center;
+                            color: ${headerColor};
+                            font-size: 28pt;
+                            font-weight: bold;
+                            margin-bottom: 1cm;
+                            border-bottom: 3px double ${headerColor};
+                            padding-bottom: 0.5cm;
+                        }
+                        .meta-info {
+                            text-align: center;
+                            color: #7f8c8d;
+                            font-size: 11pt;
+                            margin-bottom: 1.5cm;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="document-title">${title}</div>
+
+                    <div class="meta-info">
+                        <strong>生成时间:</strong> ${new Date().toLocaleString()} |
+                        <strong>来源文档:</strong> ${currentDocument.fileName}
+                    </div>
+
+                    <div style="white-space: pre-line; font-size: 11pt;">
+                        ${content.replace(/\n/g, '<br>')}
+                    </div>
+
+                    <div style="text-align: center; margin-top: 2cm; color: #7f8c8d; font-size: 10pt;">
+                        --- 由智能学习助手生成 ---
+                    </div>
+                </body>
+                </html>
+            `;
+
+		const blob = new Blob([htmlContent], { type: 'application/msword' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = filename;
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		URL.revokeObjectURL(url);
+	}
+
+	// 生成知识点内容
+	function generateKnowledgeContent() {
+		let content = `知识点总结\n\n`;
+		content += `生成时间: ${new Date().toLocaleString()}\n`;
+		content += '='.repeat(50) + '\n\n';
+
+		const moduleElements = document.querySelectorAll('.module-item');
+		moduleElements.forEach(module => {
+			const moduleTitle = module.querySelector('.text-primary').textContent.trim();
+			content += `模块: ${moduleTitle}\n\n`;
+
+			// 核心概念
+			const conceptsElement = module.querySelector('.d-flex.flex-wrap');
+			if (conceptsElement) {
+				content += `核心概念: `;
+				const concepts = Array.from(conceptsElement.querySelectorAll('.badge')).map(badge => badge.textContent.trim());
+				content += concepts.join('、') + '\n\n';
+			}
+
+			// 知识点
+			const points = Array.from(module.querySelectorAll('.point-item')).map(point => {
+				return point.querySelector('.fs-6').textContent.trim();
+			});
+			points.forEach((point, index) => {
+				content += `${index + 1}. ${point}\n`;
+			});
+
+			// 记忆技巧
+			const memoryTipsElement = module.querySelector('.alert-warning span');
+			if (memoryTipsElement) {
+				content += `\n记忆技巧: ${memoryTipsElement.textContent.trim()}\n`;
+			}
+
+			content += '\n' + '='.repeat(50) + '\n\n';
+		});
+
+		return content;
+	}
+
+	// 生成知识框架内容
+	function generateFrameworkContent() {
+		let content = `知识框架\n\n`;
+		content += `生成时间: ${new Date().toLocaleString()}\n`;
+		content += '='.repeat(50) + '\n\n';
+
+		const frameworkPoints = document.querySelectorAll('.mind-map-text > div');
+		frameworkPoints.forEach(point => {
+			const topic = point.querySelector('.text-primary').textContent.replace('● ', '').trim();
+			content += `主题: ${topic}\n`;
+
+			const subtopics = point.querySelectorAll('.text-success');
+			if (subtopics.length > 0) {
+				subtopics.forEach(subtopic => {
+					content += `  ${subtopic.textContent.trim()}\n`;
+				});
+			}
+			content += '\n';
+		});
+
+		return content;
+	}
+
+	// 生成题目内容
+	function generateQuestionsContent() {
+		let content = `测试题目\n\n`;
+		content += `生成时间: ${new Date().toLocaleString()}\n`;
+		content += `题目总数: ${document.querySelectorAll('.question-item').length}\n`;
+		content += '='.repeat(50) + '\n\n';
+
+		const questionItems = document.querySelectorAll('.question-item');
+		questionItems.forEach((item, index) => {
+			const questionText = item.querySelector('h5 span:nth-child(2)').textContent.trim();
+			const questionType = item.querySelector('.badge.bg-light').textContent.trim();
+
+			content += `${index + 1}. ${questionText} [${questionType}]\n`;
+
+			// 选项
+			const options = item.querySelectorAll('.list-group-item');
+			if (options.length > 0) {
+				options.forEach((option, optIndex) => {
+					const optionText = option.textContent.trim();
+					content += `   ${String.fromCharCode(65 + optIndex)}. ${optionText}\n`;
+				});
+			}
+
+			// 答案
+			const answer = item.querySelector('.text-success span').textContent.trim();
+			content += `答案: ${answer}\n`;
+
+			// 解析
+			const explanation = item.querySelector('.text-muted');
+			if (explanation) {
+				content += `解析: ${explanation.textContent.trim()}\n`;
+			}
+
+			content += '\n';
+		});
+
+		return content;
+	}
+
+	// 页面加载时初始化
+	document.addEventListener('DOMContentLoaded', function() {
+		// 为模态框中的输入框添加事件监听
+		const numberInputs = document.querySelectorAll('#questionSettingsModal input[type="number"]');
+		numberInputs.forEach(input => {
+			input.addEventListener('change', updateModalTotalQuestions);
+			input.addEventListener('input', updateModalTotalQuestions);
+		});
+
+		// 保存历史记录
+		saveToHistory();
+
+		// 调试信息
+		console.log('currentDocument 对象:', currentDocument);
+	});
+</script>
+
+<!-- 添加 Bootstrap JS 文件 -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
